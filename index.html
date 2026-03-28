@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSI Early Warning System</title>
+
+<style>
+
+body{
+    margin:0;
+    font-family:"Segoe UI",sans-serif;
+    color:white;
+
+    background:
+        linear-gradient(rgba(10,15,40,0.75),
+                        rgba(10,15,40,0.9)),
+        url("bg.png");
+
+    background-size:cover;
+    background-position:center;
+    background-attachment:fixed;
+}
+
+.navbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:22px 50px;
+}
+
+.logo{
+    font-size:26px;
+    font-weight:600;
+}
+
+.menu{
+    display:flex;
+    gap:18px;
+}
+
+.menu a{
+    text-decoration:none;
+}
+
+.nav-btn{
+    padding:10px 22px;
+    border-radius:12px;
+    border:none;
+    color:white;
+    background:linear-gradient(135deg,#6b8cff,#3b5bff);
+    cursor:pointer;
+    font-size:15px;
+    transition:.3s;
+}
+
+.nav-btn:hover{
+    transform:translateY(-2px);
+}
+
+.hero{
+    text-align:center;
+    margin-top:110px;
+}
+
+.hero h1{
+    font-size:54px;
+    margin-bottom:12px;
+}
+
+.hero p{
+    font-size:20px;
+    opacity:.85;
+}
+
+.section{
+    padding:70px 80px;
+}
+
+.section p{
+    opacity:.85;
+}
+
+.cards{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:28px;
+    margin-top:35px;
+}
+
+.feature-card{
+    padding:35px;
+    border-radius:18px;
+    color:white;
+    box-shadow:0 20px 45px rgba(0,0,0,0.4);
+    transition:.35s;
+}
+
+.feature-card:hover{
+    transform:translateY(-10px) scale(1.02);
+}
+
+/* CARD COLORS */
+.psi{
+    background:linear-gradient(135deg,
+        rgba(255,140,70,0.85),
+        rgba(255,90,40,0.7));
+}
+
+.meanvar{
+    background:linear-gradient(135deg,
+        rgba(70,120,255,0.85),
+        rgba(40,70,200,0.7));
+}
+
+.kl{
+    background:linear-gradient(135deg,
+        rgba(140,80,255,0.85),
+        rgba(90,40,200,0.7));
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="navbar">
+
+<div class="logo">PSI Early Warning System</div>
+
+<div class="menu">
+<a href="upload.html">
+<button class="nav-btn">Upload Dataset</button>
+</a>
+
+<a href="analysis.html">
+<button class="nav-btn">Automated Analysis</button>
+</a>
+
+<a href="visualize.html">
+<button class="nav-btn">Visualize Instability</button>
+</a>
+</div>
+
+</div>
+
+<div class="hero">
+<h1>AI-Driven Probability Stability Monitoring</h1>
+<p>Detect data drift early and maintain reliable intelligent systems</p>
+</div>
+
+<div class="section">
+<h2>About the Project</h2>
+
+<p>
+The PSI Early Warning System monitors statistical behavior of datasets
+over time and detects distribution shifts using probability-based indicators.
+It helps identify instability before system performance degrades.
+</p>
+
+<div class="cards">
+
+<div class="feature-card psi">
+<h3>Probability Stability Index (PSI)</h3>
+<p>
+Measures how much a dataset distribution changes compared to historical
+reference data.
+</p>
+</div>
+
+<div class="feature-card meanvar">
+<h3>Mean & Variance Shift</h3>
+<p>
+Detects structural statistical changes indicating emerging instability.
+</p>
+</div>
+
+<div class="feature-card kl">
+<h3>KL Divergence</h3>
+<p>
+Quantifies how one probability distribution diverges from another using
+information theory.
+</p>
+</div>
+
+</div>
+</div>
+
+</body>
+</html>

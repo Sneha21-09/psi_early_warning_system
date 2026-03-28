@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Upload Dataset - PSI System</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial, Helvetica, sans-serif;
+    color:white;
+    background:
+    linear-gradient(rgba(10,15,40,0.75),
+    rgba(10,15,40,0.85)),
+    url("bg.png") center/cover fixed;
+}
+
+.header{
+    text-align:center;
+    padding:50px 20px;
+}
+
+.container{
+    width:700px;
+    margin:auto;
+    padding:40px;
+    border-radius:20px;
+    background:rgba(255,255,255,0.08);
+    backdrop-filter:blur(20px);
+}
+
+.upload-box{
+    border:2px dashed rgba(255,255,255,0.25);
+    padding:30px;
+    margin:25px 0;
+    border-radius:15px;
+    text-align:center;
+}
+
+button{
+    background:linear-gradient(135deg,#6b8cff,#8c6bff);
+    border:none;
+    padding:12px 28px;
+    border-radius:10px;
+    color:white;
+    font-size:16px;
+    cursor:pointer;
+}
+
+.warning{
+    margin-top:20px;
+    background:rgba(255,170,80,0.25);
+    padding:12px;
+    border-radius:10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+<h1>Upload Reference and Current Datasets</h1>
+<p>Upload CSV files to monitor data drift</p>
+</div>
+
+<div class="container">
+
+<div class="upload-box">
+<h3>① Reference Dataset</h3>
+<input type="file" id="refFile" accept=".csv">
+<p id="refName">No file chosen</p>
+</div>
+
+<div class="upload-box">
+<h3>② Current Dataset</h3>
+<input type="file" id="currFile" accept=".csv">
+<p id="currName">No file chosen</p>
+</div>
+
+<center>
+<button onclick="submitDatasets()">Submit Dataset</button>
+</center>
+
+<div class="warning">
+⚠ CSV must contain numeric values (single column recommended)
+</div>
+
+</div>
+
+<script>
+
+refFile.onchange=e=>refName.innerText=e.target.files[0].name;
+currFile.onchange=e=>currName.innerText=e.target.files[0].name;
+
+function readCSV(file){
+return new Promise(resolve=>{
+const reader=new FileReader();
+
+reader.onload=e=>{
+const rows=e.target.result.trim().split("\n");
+
+const data=rows.slice(1).map(r=>{
+return Number(r.split(",")[0]);
+}).filter(v=>!isNaN(v));
+
+resolve(data);
+};
+
+reader.readAsText(file);
+});
+}
+
+async function submitDatasets(){
+
+const ref=refFile.files[0];
+const curr=currFile.files[0];
+
+if(!ref||!curr){
+alert("Upload both datasets");
+return;
+}
+
+const refData=await readCSV(ref);
+const currData=await readCSV(curr);
+
+localStorage.setItem("referenceData",JSON.stringify(refData));
+localStorage.setItem("currentData",JSON.stringify(currData));
+
+alert("✅ Dataset uploaded successfully!");
+
+window.location.href="index.html";
+}
+
+</script>
+</body>
+</html>
+</html>

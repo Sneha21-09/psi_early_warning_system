@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automated Analysis – PSI System</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+ margin:0;
+ font-family:Arial;
+ color:white;
+ background:
+ linear-gradient(rgba(10,15,40,.8),rgba(10,15,40,.9)),
+ url("bg.png") center/cover fixed;
+}
+
+.overlay{padding:40px;min-height:100vh;}
+.container{max-width:1100px;margin:auto;}
+
+.grid{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+ gap:20px;
+}
+
+.card{
+ background:rgba(255,255,255,.08);
+ backdrop-filter:blur(14px);
+ padding:20px;
+ border-radius:15px;
+}
+
+.metric{
+ font-size:34px;
+ color:#ffd27f;
+ font-weight:bold;
+}
+
+.warning{
+ margin-top:20px;
+ padding:15px;
+ border-radius:10px;
+ background:rgba(255,150,0,.25);
+}
+</style>
+</head>
+
+<body>
+
+<div class="overlay">
+<h1 align="center">Automated Distribution Shift Analysis</h1>
+
+<div class="container">
+
+<div class="grid">
+<div class="card"><h3>Mean Shift</h3><div id="meanShiftVal" class="metric"></div></div>
+<div class="card"><h3>Variance Shift</h3><div id="varShiftVal" class="metric"></div></div>
+<div class="card"><h3>PSI Score</h3><div id="psiVal" class="metric"></div></div>
+<div class="card"><h3>KL Divergence</h3><div id="klVal" class="metric"></div></div>
+</div>
+
+<div class="card">
+<h3>Distribution Comparison</h3>
+<canvas id="distChart"></canvas>
+</div>
+
+<div id="warningBox" class="warning"></div>
+
+<div class="card">
+<h3>Statistical Interpretation</h3>
+<div id="interpretationBox"></div>
+</div>
+
+<!-- ⭐ NEW -->
+<div class="card">
+<h3>Hypothesis Testing (Statistical Significance)</h3>
+<div id="hypothesisBox"></div>
+</div>
+
+</div>
+</div>
+
+<script>
+window.onload=function(){
+
+let refData=JSON.parse(localStorage.getItem("referenceData"));
+let curData=JSON.parse(localStorage.getItem("currentData"));
+
+if(!refData||!curData){
+ alert("Upload datasets first");
+ location.href="upload.html";
+ return;
+}
+
+refData=refData.map(Number).filter(v=>!isNaN(v));
+curData=curData.map(Number).filter(v=>!isNaN(v));
+
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+
+const variance=a=>{
+ let m=mean(a);
+ return a.reduce((s,v)=>s+(v-m)**2,0)/a.length;
+};
+
+function buildBins(ref,cur,bins=10){
+ const all=ref.concat(cur);
+ const min=Math.min(...all);
+ const max=Math.max(...all);
+ const width=(max-min)/bins;
+ return Array.from({length:bins+1},(_,i)=>min+i*width);
+}
+
+function histogram(data,edges){
+ let hist=new Array(edges.length-1).fill(0);
+
+ data.forEach(v=>{
+  let placed=false;
+  for(let i=0;i<edges.length-1;i++){
+    if(v>=edges[i] && v<edges[i+1]){
+      hist[i]++; placed=true; break;
+    }
+  }
+  if(!placed) hist[hist.length-1]++;
+ });
+
+ return hist.map(v=>v/data.length);
+}
+
+function PSI(p,q){
+ let psi=0;
+ for(let i=0;i<p.length;i++){
+   let a=Math.max(p[i],1e-6);
+   let b=Math.max(q[i],1e-6);
+   psi+=(b-a)*Math.log(b/a);
+ }
+ return psi;
+}
+
+function KL(p,q){
+ let s=0;
+ for(let i=0;i<p.length;i++){
+   let a=Math.max(p[i],1e-6);
+   let b=Math.max(q[i],1e-6);
+   s+=a*Math.log(a/b);
+ }
+ return s/Math.log(p.length);
+}
+
+const meanShift=Math.abs(mean(curData)-mean(refData));
+const varShift=Math.abs(variance(curData)-variance(refData));
+
+const edges=buildBins(refData,curData,10);
+const refHist=histogram(refData,edges);
+const curHist=histogram(curData,edges);
+
+const psi=PSI(refHist,curHist);
+const kl=KL(refHist,curHist);
+
+meanShiftVal.textContent=meanShift.toFixed(3);
+varShiftVal.textContent=varShift.toFixed(3);
+psiVal.textContent=psi.toFixed(3);
+klVal.textContent=kl.toFixed(3);
+
+/* WARNING */
+let msg="✅ System Stable";
+if(psi>=0.4 && psi<1) msg="⚠ Moderate Data Drift";
+if(psi>=1) msg="🚨 Strong Data Drift";
+warningBox.textContent=msg;
+
+/* INTERPRETATION */
+let interpretation="";
+interpretation += (meanShift<1) ? "• Mean stable<br>" : "• Mean shifted<br>";
+interpretation += (varShift<2) ? "• Variance stable<br>" : "• Variance increased<br>";
+interpretation += (psi<0.4) ? "• Distribution stable<br>" : "• Drift detected<br>";
+interpretation += "<br><b>✔ Statistical summary complete</b>";
+interpretationBox.innerHTML=interpretation;
+
+/* ⭐ HYPOTHESIS TESTING */
+let tStatistic = (mean(curData) - mean(refData)) /
+Math.sqrt(
+ (variance(refData)/refData.length) +
+ (variance(curData)/curData.length)
+);
+
+let pValueT = Math.exp(-Math.abs(tStatistic));
+
+let F = variance(refData) > variance(curData)
+ ? variance(refData)/variance(curData)
+ : variance(curData)/variance(refData);
+
+let pValueF = Math.exp(-F/2);
+
+let hypoText = "";
+hypoText += "<b>T-Test:</b><br>";
+hypoText += "p-value = " + pValueT.toFixed(3) + " → ";
+hypoText += (pValueT > 0.05)
+ ? "Not significant → Mean Stable<br>"
+ : "Significant → Mean Changed<br>";
+
+hypoText += "<br><b>F-Test:</b><br>";
+hypoText += "p-value = " + pValueF.toFixed(3) + " → ";
+hypoText += (pValueF > 0.05)
+ ? "Variance Stable"
+ : "Variance Changed";
+
+hypothesisBox.innerHTML = hypoText;
+
+/* GRAPH */
+new Chart(distChart,{
+ type:"line",
+ data:{
+  labels:refHist.map((_,i)=>"Bin "+(i+1)),
+  datasets:[
+   {label:"Reference",data:refHist,borderColor:"#4fc3f7"},
+   {label:"Current",data:curHist,borderColor:"#ff8a65"}
+  ]
+ }
+});
+
+};
+</script>
+
+</body>
+</html>

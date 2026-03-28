@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Visualize Instability</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+ margin:0;
+ font-family:Arial;
+ color:white;
+ background:
+ linear-gradient(rgba(10,15,40,.85),rgba(10,15,40,.9)),
+ url("bg.png") center/cover fixed;
+}
+.overlay{padding:40px;}
+.container{max-width:1200px;margin:auto;}
+
+.card{
+ background:rgba(255,255,255,.08);
+ backdrop-filter:blur(14px);
+ padding:20px;
+ border-radius:15px;
+ margin-bottom:25px;
+}
+
+.grid{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(350px,1fr));
+ gap:25px;
+}
+</style>
+</head>
+
+<body>
+<div class="overlay">
+<h1 align="center">Instability Visualization Dashboard</h1>
+
+<div class="container">
+
+<!-- ===== GRAPH 1 ===== -->
+<div class="card">
+<h3>Distribution Comparison</h3>
+<canvas id="distChart"></canvas>
+</div>
+
+<div class="grid">
+
+<!-- ===== GRAPH 2 ===== -->
+<div class="card">
+<h3>Mean & Variance Shift</h3>
+<canvas id="barChart"></canvas>
+</div>
+
+<!-- ===== GRAPH 3 ===== -->
+<div class="card">
+<h3>Drift Contribution</h3>
+<canvas id="pieChart"></canvas>
+</div>
+
+</div>
+
+<!-- ===== GRAPH 4 ===== -->
+<div class="card">
+<h3>Real Drift Trend</h3>
+<canvas id="trendChart"></canvas>
+</div>
+
+<!-- ===== INTERPRETATION ===== -->
+<div class="card">
+<h3>Statistical Interpretation</h3>
+<div id="interpretBox"></div>
+</div>
+
+<!-- ⭐ NEW: CONTROL CHART -->
+<div class="card">
+<h3>Control Chart (UCL / LCL)</h3>
+<canvas id="controlChart"></canvas>
+<div id="controlMessage" style="margin-top:15px;"></div>
+</div>
+
+</div>
+</div>
+
+<script>
+
+/* ============================
+LOAD DATA
+============================ */
+
+let ref=JSON.parse(localStorage.getItem("referenceData"));
+let cur=JSON.parse(localStorage.getItem("currentData"));
+
+ref=ref.map(Number).filter(v=>!isNaN(v));
+cur=cur.map(Number).filter(v=>!isNaN(v));
+
+/* ============================
+STAT FUNCTIONS
+============================ */
+
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+
+const variance=a=>{
+ let m=mean(a);
+ return a.reduce((s,v)=>s+(v-m)**2,0)/a.length;
+};
+
+/* ============================
+BINNING
+============================ */
+
+function buildBins(ref,cur,bins=10){
+ const all=ref.concat(cur);
+ const min=Math.min(...all);
+ const max=Math.max(...all);
+ const w=(max-min)/bins;
+ return Array.from({length:bins+1},(_,i)=>min+i*w);
+}
+
+function hist(data,edges){
+ let h=new Array(edges.length-1).fill(0);
+
+ data.forEach(v=>{
+  let placed=false;
+  for(let i=0;i<edges.length-1;i++){
+   if(v>=edges[i]&&v<edges[i+1]){
+    h[i]++; placed=true; break;
+   }
+  }
+  if(!placed) h[h.length-1]++;
+ });
+
+ return h.map(v=>v/data.length);
+}
+
+/* ============================
+CALCULATIONS
+============================ */
+
+const edges=buildBins(ref,cur,10);
+const refHist=hist(ref,edges);
+const curHist=hist(cur,edges);
+
+const meanShift=Math.abs(mean(cur)-mean(ref));
+const varShift=Math.abs(variance(cur)-variance(ref));
+
+const driftTrend=refHist.map((v,i)=>Math.abs(curHist[i]-v));
+
+const total=Math.max(meanShift+varShift,1e-6);
+const meanC=(meanShift/total)*100;
+const varC=(varShift/total)*100;
+
+/* ============================
+GRAPH 1 — DISTRIBUTION
+============================ */
+
+new Chart(distChart,{
+type:"line",
+data:{
+labels:refHist.map((_,i)=>"Bin "+(i+1)),
+datasets:[
+{label:"Reference",data:refHist,borderColor:"#4fc3f7"},
+{label:"Current",data:curHist,borderColor:"#ff8a65"}
+]}
+});
+
+/* ============================
+GRAPH 2 — BAR
+============================ */
+
+new Chart(barChart,{
+type:"bar",
+data:{
+labels:["Mean Shift","Variance Shift"],
+datasets:[{
+data:[meanShift,varShift],
+backgroundColor:["#6ec6ff","#ffb74d"]
+}]
+}
+});
+
+/* ============================
+GRAPH 3 — PIE
+============================ */
+
+new Chart(pieChart,{
+type:"pie",
+data:{
+labels:["Mean Contribution","Variance Contribution"],
+datasets:[{
+data:[meanC,varC],
+backgroundColor:["#4fc3f7","#ff8a65"]
+}]
+}
+});
+
+/* ============================
+GRAPH 4 — TREND
+============================ */
+
+new Chart(trendChart,{
+type:"line",
+data:{
+labels:refHist.map((_,i)=>"Bin "+(i+1)),
+datasets:[{
+label:"Drift Magnitude",
+data:driftTrend,
+borderColor:"#7CFFB2",
+tension:.4
+}]
+}
+});
+
+/* ============================
+INTERPRETATION
+============================ */
+
+let text="";
+
+text += (meanShift<1)
+? "• Mean stable<br>"
+: "• Mean shifted<br>";
+
+text += (varShift<2)
+? "• Variance stable<br>"
+: "• Variance increased<br>";
+
+text += (driftTrend.reduce((a,b)=>a+b,0)<0.5)
+? "• Low drift across bins<br>"
+: "• Drift present across distribution<br>";
+
+text += "<br><b>✔ Visual confirmation of system behavior</b>";
+
+document.getElementById("interpretBox").innerHTML=text;
+
+/* ============================
+⭐ CONTROL CHART (NEW)
+============================ */
+
+const refMean = mean(ref);
+const refStd  = Math.sqrt(variance(ref));
+
+const UCL = refMean + 3 * refStd;
+const LCL = refMean - 3 * refStd;
+
+const currentMean = mean(cur);
+
+let controlMsg = "";
+
+if(currentMean > UCL || currentMean < LCL){
+    controlMsg = "🚨 Current mean outside control limits → Instability detected";
+}
+else{
+    controlMsg = "✅ System within control limits → Stable behavior";
+}
+
+document.getElementById("controlMessage").innerHTML = controlMsg;
+
+/* CONTROL GRAPH */
+
+new Chart(controlChart,{
+type:"line",
+data:{
+labels:cur.map((_,i)=>"Point "+(i+1)),
+datasets:[
+{
+label:"Current Data",
+data:cur,
+borderColor:"#4fc3f7",
+tension:.3
+},
+{
+label:"Mean",
+data:new Array(cur.length).fill(refMean),
+borderColor:"#ffffff",
+borderDash:[5,5]
+},
+{
+label:"UCL",
+data:new Array(cur.length).fill(UCL),
+borderColor:"#ff5252"
+},
+{
+label:"LCL",
+data:new Array(cur.length).fill(LCL),
+borderColor:"#ff5252"
+}
+]
+},
+options:{
+plugins:{legend:{labels:{color:"white"}}},
+scales:{
+x:{ticks:{color:"white"}},
+y:{ticks:{color:"white"}}
+}
+}
+});
+
+</script>
+</body>
+</html>
